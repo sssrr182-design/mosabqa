@@ -12,7 +12,7 @@ td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
 <header>صفحة الحكم | دار طلائع الإيمان</header><main><div id="msg" role="status"></div>
 <form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
 <div id="app" hidden><form id="find"><input id="q" inputmode="numeric" placeholder="الرقم التسلسلي" required> <button>بحث</button></form>
-<div id="card" hidden><h2 id="who"></h2><p id="info"></p><input id="score" type="number" min="0" max="100" step="0.01" placeholder="الدرجة من 100"> <b id="gr"></b><p><input id="notes" placeholder="ملاحظات (اختياري)"></p><button id="save">حفظ الدرجة</button></div></div></main>
+<div id="card" hidden><h2 id="who"></h2><p id="info"></p><input id="score" type="number" min="0" max="100" step="0.01" placeholder="الدرجة من 100"> <b id="gr"></b><p id="vb"><input id="vs" type="number" min="0" max="100" step="0.01" placeholder="درجة الصوت الذهبي"></p><p><input id="notes" placeholder="ملاحظات (اختياري)"></p><button id="save">حفظ الدرجة</button></div></div></main>
 <script>
 const URL_="https://brwixbpqxhvsgajzujvf.supabase.co",KEY="sb_publishable_kaQkjbCoFeMkd6PzEJzD_Q_6JAfeAmf";
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -29,7 +29,7 @@ const en=s=>s.trim().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const load=async()=>{list=await api("/rest/v1/rpc/judge_list",{})};
 function show(){const c=cur;$("card").hidden=false;$("who").textContent=c.serial_no+" - "+c.full_name;
 $("info").textContent=`عدد الأجزاء: ${c.parts}، الفئة ${c.exam_day}`+(c.can_edit?"":"، تم تقييمه والدرجة مقفولة");
-$("score").value=c.my_score??"";$("score").disabled=$("notes").disabled=!c.can_edit;$("save").hidden=!c.can_edit;$("notes").value="";$("save").textContent="حفظ الدرجة";live()}
+$("score").value=c.my_score??"";$("score").disabled=$("notes").disabled=!c.can_edit;$("save").hidden=!c.can_edit;$("notes").value="";$("vb").hidden=!c.golden;$("vs").value=c.my_voice??"";$("vs").disabled=!c.can_edit;$("save").textContent="حفظ الدرجة";live()}
 const live=()=>{const v=$("score").value;$("gr").textContent=v===""||v<0||v>100?"":"التقدير: "+grade(+v)};
 $("score").oninput=()=>{live();$("save").textContent="حفظ الدرجة"};
 $("login").onsubmit=e=>{e.preventDefault();run(async()=>{token=null;const d=await api("/auth/v1/token?grant_type=password",{email:$("email").value,password:$("pass").value});token=d.access_token;
@@ -38,5 +38,5 @@ $("pass").value="";$("card").hidden=true;$("login").hidden=true;$("app").hidden=
 $("find").onsubmit=e=>{e.preventDefault();run(async()=>{await load();cur=list.find(c=>c.serial_no==en($("q").value));$("card").hidden=true;if(!cur)return say("لا يوجد متسابق بهذا الرقم");show()})};
 $("save").onclick=()=>{const v=$("score").value;if(v===""||v<0||v>100)return say("اكتب درجة من 0 إلى 100");
 if($("save").textContent==="حفظ الدرجة"){$("save").textContent="تأكيد: "+v+" من 100";return}
-run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:cur.id,p_score:+v,p_notes:$("notes").value||null});await load();cur=list.find(c=>c.id===cur.id);show();say("تم حفظ الدرجة")})};
+run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:cur.id,p_score:+v,p_notes:$("notes").value||null,p_voice:cur.golden&&$("vs").value!==""?+$("vs").value:null});await load();cur=list.find(c=>c.id===cur.id);show();say("تم حفظ الدرجة")})};
 </script></body></html>

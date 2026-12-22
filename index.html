@@ -91,14 +91,14 @@ footer{border-top:5px double var(--d)}
 </div>
 <div class="tiles"><a href="admin.html"><svg class="ic" aria-hidden="true"><use href="#group"/></svg>جميع المتسابقين</a><a href="admin.html"><svg class="ic" aria-hidden="true"><use href="#check"/></svg>متابعة الحضور</a><a href="admin.html"><svg class="ic" aria-hidden="true"><use href="#scale"/></svg>إدارة الحكام</a><a href="admin.html"><svg class="ic" aria-hidden="true"><use href="#cup"/></svg>النتائج والترتيب</a></div><main>
 <section id="register"><form id="rf">
-<span class="kicker">استمارة المتسابقين</span><h2>سجّل بياناتك للمشاركة</h2><p>يرجى كتابة البيانات بدقة. يتحدد يوم الاختبار حسب الفئة.</p>
+<p><b>التسجيل من 20 رجب إلى 30 رجب (يبدأ 29 ديسمبر 2026)</b></p><span class="kicker">استمارة المتسابقين</span><h2>سجّل بياناتك للمشاركة</h2><p>يرجى كتابة البيانات بدقة. يتحدد يوم الاختبار حسب الفئة.</p>
 <div class="grid">
 <div><label for="name">الاسم رباعي *</label><input id="name" placeholder="اكتب الاسم بالكامل" required></div>
 <div><label for="birth">تاريخ الميلاد *</label><input id="birth" type="date" required></div>
 <div><label for="age">السن (يُحسب تلقائيًا)</label><input id="age" placeholder="يظهر بعد إدخال تاريخ الميلاد" readonly></div>
 <div><label for="wa">رقم الواتساب *</label><input id="wa" type="tel" placeholder="01xxxxxxxxx" required></div>
 <div><label for="village">القرية *</label><select id="village" required><option value="">اختر القرية</option><option>برمبال القديمة</option><option>الرياض</option></select></div>
-<div><label for="address">العنوان بالتفصيل *</label><input id="address" placeholder="الشارع / علامة مميزة" required></div></div>
+<div><label for="address">العنوان بالتفصيل *</label><input id="address" placeholder="الشارع / علامة مميزة" required></div><div><label for="teacher">اسم الشيخ المحفظ أو الدار *</label><input id="teacher" required></div><div><label for="mother">اسم الأم (للتكريم) *</label><input id="mother" required></div><div><label for="before">هل سبق لك دخول المسابقة؟ *</label><select id="before" required><option value="">اختر</option><option value="1">نعم</option><option value="0">لا</option></select></div><div><label for="voice">الاشتراك في مسابقة الصوت الذهبي؟ *</label><select id="voice" required><option value="">اختر</option><option value="1">نعم</option><option value="0">لا</option></select></div></div>
 <label>فئة الاختبار / اليوم *</label><div class="cats"><label><input type="radio" name="cat" value="1" required> اليوم الأول<small>من 1 إلى 10</small></label><label><input type="radio" name="cat" value="2" required> اليوم الثاني<small>من 11 إلى 20</small></label><label><input type="radio" name="cat" value="3" required> اليوم الثالث<small>من 21 إلى 30</small></label></div>
 <label for="parts">عدد الأجزاء المحفوظة *</label><select id="parts" required disabled><option value="">اختر الفئة أولًا</option></select>
 <label id="full" hidden><input type="checkbox" id="ok">أقر أني لم أحصل على المركز الأول في المسابقة من قبل</label>
@@ -133,7 +133,7 @@ submit("rf","ro",async()=>{
 const name=$("name").value.trim(),wa=en($("wa").value);
 if(name.split(/\s+/).length<4)throw Error("اكتب الاسم رباعي.");
 if(!/^01[0-9]{9}$/.test(wa))throw Error("رقم الواتساب 11 رقمًا ويبدأ بـ 01.");
-const d=await rpc("register_contestant",{p_name:name,p_birth:$("birth").value,p_whatsapp:wa,p_village:$("village").value,p_address:$("address").value,p_parts:+$("parts").value});
+const d=await rpc("register_contestant",{p_name:name,p_birth:$("birth").value,p_whatsapp:wa,p_village:$("village").value,p_address:$("address").value,p_parts:+$("parts").value,p_teacher:$("teacher").value,p_mother:$("mother").value,p_before:$("before").value==="1",p_voice:$("voice").value==="1"});
 $("rf").reset();fill(0);
 return["تم التسجيل بنجاح","الاسم: "+d.full_name,"الرقم التسلسلي: "+d.serial_no,"عدد الأجزاء: "+d.parts,"يوم الاختبار: اليوم "+days[d.exam_day],"احتفظ بالرقم التسلسلي للاستعلام."]});
 submit("lf","lo",async()=>{
