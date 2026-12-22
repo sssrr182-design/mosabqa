@@ -1,0 +1,58 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة الإدارة | دار طلائع الإيمان</title>
+<style>
+body{margin:0;background:#faf7ef;color:#1d2b25;font:16px/1.7 Tahoma,sans-serif}header{background:#0b3b2e;color:#ecd595;padding:12px 16px;border-bottom:4px solid #c9a557;font-size:1.3rem;font-weight:700}
+main{max-width:1100px;margin:auto;padding:14px}input,select,button{font:inherit;padding:8px 12px;border:1px solid #c9bd96;border-radius:8px;background:#fff;color:inherit}
+button{background:#0b3b2e;color:#fff;cursor:pointer;margin:3px}button.on{background:#c9a557;color:#062a20}
+#login{max-width:340px;margin:40px auto;display:grid;gap:10px}[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:#fff;border-top:4px solid #c9a557;border-radius:10px;padding:8px;text-align:center}.stats b{display:block;font-size:1.8rem;color:#0b3b2e}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px;border-bottom:1px solid #e6dcc0;text-align:center;white-space:nowrap}th{background:#0b3b2e;color:#fff}
+td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
+</style></head><body>
+<header>لوحة الإدارة | دار طلائع الإيمان</header><main><div id="msg" role="status"></div>
+<form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
+<div id="app" hidden><div class="stats" id="stats"></div>
+<p><button id="t1" class="on">المتسابقون والدرجات</button><button id="t2">المراكز</button><button id="reload">تحديث</button><button id="csv">تنزيل كشف Excel</button><button id="pub"></button></p>
+<details><summary>إضافة حكم أو إيقافه</summary><form id="jf"><input id="jm" type="email" placeholder="بريد الحكم" required> <input id="jn" placeholder="اسم الحكم" required> <select id="ja"><option value="1">مفعل</option><option value="">موقوف</option></select> <button>حفظ الحكم</button></form></details>
+<p><input id="q" placeholder="بحث بالاسم أو الرقم أو الواتساب"> <select id="day"><option value="">كل الفئات</option><option value="1">الفئة 1 (1–10)</option><option value="2">الفئة 2 (11–20)</option><option value="3">الفئة 3 (21–30)</option></select></p>
+<div class="scroll"><table id="tb"></table></div></div></main>
+<script>
+const URL_="https://brwixbpqxhvsgajzujvf.supabase.co",KEY="sb_publishable_kaQkjbCoFeMkd6PzEJzD_Q_6JAfeAmf";
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let token,list=[],scores={},ranks=[],published=false,tab=1;
+const say=t=>$("msg").textContent=t;
+async function api(path,body,method){
+const r=await fetch(URL_+path,{method:method||(body?"POST":"GET"),headers:{apikey:KEY,"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body)});
+const d=await r.json().catch(()=>null);
+if(r.status===401&&token){token=null;$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
+if(!r.ok)throw Error(d?.message||d?.error_description||d?.msg||"تعذر تنفيذ الطلب");return d}
+const run=async f=>{say("");try{await f()}catch(e){say(e.message)}};
+async function load(){
+const [c,s,r,set]=await Promise.all([api("/rest/v1/contestants?select=*&order=serial_no"),api("/rest/v1/scores?select=contestant_id,score"),api("/rest/v1/ranking?select=*&order=category,place,serial_no"),api("/rest/v1/settings?select=results_published")]);
+list=c;ranks=r;scores=Object.fromEntries(s.map(x=>[x.contestant_id,x.score]));published=set[0].results_published;draw()}
+function draw(){
+const n=f=>list.filter(f).length;
+$("stats").innerHTML=[["إجمالي المتسابقين",list.length],["الحاضرون",n(c=>c.present)],["الغائبون / لم يحضر",n(c=>!c.present)],["اليوم الأول",n(c=>c.category==1)],["اليوم الثاني",n(c=>c.category==2)],["اليوم الثالث",n(c=>c.category==3)],["نتائج مكتملة",Object.keys(scores).length]].map(([t,v])=>`<div>${t}<b>${v}</b></div>`).join("");
+$("pub").textContent=published?"إخفاء النتائج":"اعتماد ونشر النتائج";
+$("t1").className=tab==1?"on":"";$("t2").className=tab==2?"on":"";
+const q=$("q").value.trim(),d=$("day").value;
+const rows=(tab==1?list:ranks).filter(c=>(!d||c.category==d)&&(!q||c.full_name.includes(q)||String(c.serial_no).includes(q)||(c.whatsapp||"").includes(q)));
+const head=tab==1?["الرقم","الاسم","الأجزاء","الفئة","الواتساب","حضور","الدرجة من 100",""]:["الفئة","المركز","الرقم","الاسم","الأجزاء","الدرجة","التقدير"];
+$("tb").innerHTML="<tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr>"+rows.map(c=>"<tr>"+(tab==1?
+`<td>${c.serial_no}</td><td>${esc(c.full_name)}</td><td>${c.parts}</td><td>${c.category}</td><td>${esc(c.whatsapp)}</td><td><input type="checkbox" data-att="${c.id}" ${c.present?"checked":""} aria-label="حضور"></td><td><input type="number" min="0" max="100" step="0.01" id="s${c.id}" value="${scores[c.id]??""}" aria-label="الدرجة"></td><td><button data-save="${c.id}">حفظ</button>${c.id in scores?`<button data-open="${c.id}">فتح للحكم</button>`:""}<button data-del="${c.id}">حذف</button></td>`:
+[c.category,c.place,c.serial_no,esc(c.full_name),c.parts,c.score,c.grade].map(v=>`<td>${v}</td>`).join(""))+"</tr>").join("")}
+$("login").onsubmit=e=>{e.preventDefault();run(async()=>{token=null;const d=await api("/auth/v1/token?grant_type=password",{email:$("email").value,password:$("pass").value});token=d.access_token;
+if(await api("/rest/v1/rpc/my_role",{})!=="admin"){token=null;throw Error("هذا الحساب ليس حساب المديرة")}
+await load();$("pass").value="";$("login").hidden=true;$("app").hidden=false})};
+$("tb").onclick=e=>{const t=e.target,{save,del,att}=t.dataset;
+if(save){const v=$("s"+save).value;if(v===""||v<0||v>100)return say("اكتبي درجة من 0 إلى 100");run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:save,p_score:+v});await load();say("تم حفظ الدرجة")})}
+if(att)run(async()=>{try{await api("/rest/v1/rpc/set_attendance",{p_id:att,p_present:t.checked})}finally{await load()}});
+if(del){if(t.textContent!=="تأكيد الحذف"){t.textContent="تأكيد الحذف";return}run(async()=>{await api("/rest/v1/contestants?id=eq."+del,null,"DELETE");await load()})}};
+$("t1").onclick=()=>{tab=1;draw()};$("t2").onclick=()=>{tab=2;draw()};$("q").oninput=$("day").onchange=draw;
+$("jf").onsubmit=e=>{e.preventDefault();run(async()=>{await api("/rest/v1/rpc/set_judge",{p_email:$("jm").value,p_name:$("jn").value,p_active:!!$("ja").value});say("تم حفظ الحكم")})};
+$("reload").onclick=()=>run(load);
+$("pub").onclick=()=>run(async()=>{await api("/rest/v1/rpc/set_published",{p_on:!published});await load()});
+$("csv").onclick=()=>{const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+const rows=[["الرقم","الاسم","الأجزاء","الفئة","الواتساب","القرية","العنوان","حضور","الدرجة","المركز"],...list.map(c=>[c.serial_no,c.full_name,c.parts,c.category,c.whatsapp,c.village,c.address,c.present?"حاضر":"غائب",scores[c.id],ranks.find(r=>r.id===c.id)?.place])];
+const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+rows.map(r=>r.map(cell).join(",")).join("\n")],{type:"text/csv"}));a.download="contestants.csv";a.click()};
+</script></body></html>

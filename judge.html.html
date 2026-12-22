@@ -1,0 +1,42 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صفحة الحكم | دار طلائع الإيمان</title>
+<style>
+body{margin:0;background:#faf7ef;color:#1d2b25;font:16px/1.7 Tahoma,sans-serif}header{background:#0b3b2e;color:#ecd595;padding:12px 16px;border-bottom:4px solid #c9a557;font-size:1.3rem;font-weight:700}
+main{max-width:1100px;margin:auto;padding:14px}input,select,button{font:inherit;padding:8px 12px;border:1px solid #c9bd96;border-radius:8px;background:#fff;color:inherit}
+button{background:#0b3b2e;color:#fff;cursor:pointer;margin:3px}button.on{background:#c9a557;color:#062a20}
+#login{max-width:340px;margin:40px auto;display:grid;gap:10px}[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:#fff;border-top:4px solid #c9a557;border-radius:10px;padding:8px;text-align:center}.stats b{display:block;font-size:1.8rem;color:#0b3b2e}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px;border-bottom:1px solid #e6dcc0;text-align:center;white-space:nowrap}th{background:#0b3b2e;color:#fff}
+td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
+</style></head><body>
+<header>صفحة الحكم | دار طلائع الإيمان</header><main><div id="msg" role="status"></div>
+<form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
+<div id="app" hidden><form id="find"><input id="q" inputmode="numeric" placeholder="الرقم التسلسلي" required> <button>بحث</button></form>
+<div id="card" hidden><h2 id="who"></h2><p id="info"></p><input id="score" type="number" min="0" max="100" step="0.01" placeholder="الدرجة من 100"> <b id="gr"></b><p><input id="notes" placeholder="ملاحظات (اختياري)"></p><button id="save">حفظ الدرجة</button></div></div></main>
+<script>
+const URL_="https://brwixbpqxhvsgajzujvf.supabase.co",KEY="sb_publishable_kaQkjbCoFeMkd6PzEJzD_Q_6JAfeAmf";
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let token,list=[],cur=null;
+const say=t=>$("msg").textContent=t;
+async function api(path,body,method){
+const r=await fetch(URL_+path,{method:method||(body?"POST":"GET"),headers:{apikey:KEY,"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body)});
+const d=await r.json().catch(()=>null);
+if(r.status===401&&token){token=null;$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
+if(!r.ok)throw Error(d?.message||d?.error_description||d?.msg||"تعذر تنفيذ الطلب");return d}
+const run=async f=>{say("");try{await f()}catch(e){say(e.message)}};
+const grade=s=>s>=90?"ممتاز":s>=80?"جيد جدًا":s>=70?"جيد":s>=60?"مقبول":"يحتاج تحسين";
+const en=s=>s.trim().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const load=async()=>{list=await api("/rest/v1/rpc/judge_list",{})};
+function show(){const c=cur;$("card").hidden=false;$("who").textContent=c.serial_no+" - "+c.full_name;
+$("info").textContent=`عدد الأجزاء: ${c.parts}، الفئة ${c.exam_day}`+(c.can_edit?"":"، تم تقييمه والدرجة مقفولة");
+$("score").value=c.my_score??"";$("score").disabled=$("notes").disabled=!c.can_edit;$("save").hidden=!c.can_edit;$("notes").value="";$("save").textContent="حفظ الدرجة";live()}
+const live=()=>{const v=$("score").value;$("gr").textContent=v===""||v<0||v>100?"":"التقدير: "+grade(+v)};
+$("score").oninput=()=>{live();$("save").textContent="حفظ الدرجة"};
+$("login").onsubmit=e=>{e.preventDefault();run(async()=>{token=null;const d=await api("/auth/v1/token?grant_type=password",{email:$("email").value,password:$("pass").value});token=d.access_token;
+if(await api("/rest/v1/rpc/my_role",{})!=="judge"){token=null;throw Error("هذا الحساب ليس حساب حكم مفعل")}
+$("pass").value="";$("card").hidden=true;$("login").hidden=true;$("app").hidden=false})};
+$("find").onsubmit=e=>{e.preventDefault();run(async()=>{await load();cur=list.find(c=>c.serial_no==en($("q").value));$("card").hidden=true;if(!cur)return say("لا يوجد متسابق بهذا الرقم");show()})};
+$("save").onclick=()=>{const v=$("score").value;if(v===""||v<0||v>100)return say("اكتب درجة من 0 إلى 100");
+if($("save").textContent==="حفظ الدرجة"){$("save").textContent="تأكيد: "+v+" من 100";return}
+run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:cur.id,p_score:+v,p_notes:$("notes").value||null});await load();cur=list.find(c=>c.id===cur.id);show();say("تم حفظ الدرجة")})};
+</script></body></html>
