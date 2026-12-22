@@ -8,8 +8,8 @@ button{background:#0b3b2e;color:#fff;cursor:pointer;margin:3px}button.on{backgro
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:#fff;border-top:4px solid #c9a557;border-radius:10px;padding:8px;text-align:center}.stats b{display:block;font-size:1.8rem;color:#0b3b2e}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px;border-bottom:1px solid #e6dcc0;text-align:center;white-space:nowrap}th{background:#0b3b2e;color:#fff}
 td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
-</style></head><body>
-<header>صفحة الحكم | دار طلائع الإيمان</header><main><div id="msg" role="status"></div>
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.bar a{background:#0b3b2e;color:#fff;text-decoration:none;padding:8px 16px;border-radius:8px}.bar #exit{margin:0 auto 0 0;background:#8a1f1f}</style></head><body>
+<header>صفحة الحكم | دار طلائع الإيمان</header><main><p class="bar"><a href="index.html">الرئيسية</a><a href="index.html#register">التسجيل</a><a href="judge.html">صفحة الحكم</a><a href="admin.html">لوحة الإدارة</a><button id="exit" type="button">تسجيل خروج</button></p><div id="msg" role="status"></div>
 <form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
 <div id="app" hidden><form id="find"><input id="q" inputmode="numeric" placeholder="الرقم التسلسلي" required> <button>بحث</button></form>
 <div id="card" hidden><h2 id="who"></h2><p id="info"></p><input id="score" type="number" min="0" max="100" step="0.01" placeholder="الدرجة من 100"> <b id="gr"></b><p id="vb"><input id="vs" type="number" min="0" max="100" step="0.01" placeholder="درجة الصوت الذهبي"></p><p><input id="notes" placeholder="ملاحظات (اختياري)"></p><button id="save">حفظ الدرجة</button></div></div></main>
@@ -21,7 +21,7 @@ const say=t=>$("msg").textContent=t;
 async function api(path,body,method){
 const r=await fetch(URL_+path,{method:method||(body?"POST":"GET"),headers:{apikey:KEY,"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body)});
 const d=await r.json().catch(()=>null);
-if(r.status===401&&token){token=null;$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
+if(r.status===401&&token){token=null;keep("");$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
 if(!r.ok)throw Error(d?.message||d?.error_description||d?.msg||"تعذر تنفيذ الطلب");return d}
 const run=async f=>{say("");try{await f()}catch(e){say(e.message)}};
 const grade=s=>s>=90?"ممتاز":s>=80?"جيد جدًا":s>=70?"جيد":s>=60?"مقبول":"يحتاج تحسين";
@@ -34,9 +34,13 @@ const live=()=>{const v=$("score").value;$("gr").textContent=v===""||v<0||v>100?
 $("score").oninput=()=>{live();$("save").textContent="حفظ الدرجة"};
 $("login").onsubmit=e=>{e.preventDefault();run(async()=>{token=null;const d=await api("/auth/v1/token?grant_type=password",{email:$("email").value,password:$("pass").value});token=d.access_token;
 if(await api("/rest/v1/rpc/my_role",{})!=="judge"){token=null;throw Error("هذا الحساب ليس حساب حكم مفعل")}
-$("pass").value="";$("card").hidden=true;$("login").hidden=true;$("app").hidden=false})};
+keep(token);$("pass").value="";$("card").hidden=true;$("login").hidden=true;$("app").hidden=false})};
 $("find").onsubmit=e=>{e.preventDefault();run(async()=>{await load();cur=list.find(c=>c.serial_no==en($("q").value));$("card").hidden=true;if(!cur)return say("لا يوجد متسابق بهذا الرقم");show()})};
 $("save").onclick=()=>{const v=$("score").value;if(v===""||v<0||v>100)return say("اكتب درجة من 0 إلى 100");
 if($("save").textContent==="حفظ الدرجة"){$("save").textContent="تأكيد: "+v+" من 100";return}
 run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:cur.id,p_score:+v,p_notes:$("notes").value||null,p_voice:cur.golden&&$("vs").value!==""?+$("vs").value:null});await load();cur=list.find(c=>c.id===cur.id);show();say("تم حفظ الدرجة")})};
+function keep(t){try{t?sessionStorage.setItem("tok_judge",t):sessionStorage.removeItem("tok_judge")}catch{}}
+$("exit").onclick=()=>{keep("");location.reload()};
+try{token=sessionStorage.getItem("tok_judge")}catch{}
+if(token)run(async()=>{await Promise.resolve();$("login").hidden=true;$("app").hidden=false});
 </script></body></html>

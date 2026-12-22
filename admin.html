@@ -8,8 +8,8 @@ button{background:#0b3b2e;color:#fff;cursor:pointer;margin:3px}button.on{backgro
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:#fff;border-top:4px solid #c9a557;border-radius:10px;padding:8px;text-align:center}.stats b{display:block;font-size:1.8rem;color:#0b3b2e}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:7px;border-bottom:1px solid #e6dcc0;text-align:center;white-space:nowrap}th{background:#0b3b2e;color:#fff}
 td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
-</style></head><body>
-<header>لوحة الإدارة | دار طلائع الإيمان</header><main><div id="msg" role="status"></div>
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.bar a{background:#0b3b2e;color:#fff;text-decoration:none;padding:8px 16px;border-radius:8px}.bar #exit{margin:0 auto 0 0;background:#8a1f1f}</style></head><body>
+<header>لوحة الإدارة | دار طلائع الإيمان</header><main><p class="bar"><a href="index.html">الرئيسية</a><a href="index.html#register">التسجيل</a><a href="judge.html">صفحة الحكم</a><a href="admin.html">لوحة الإدارة</a><button id="exit" type="button">تسجيل خروج</button></p><div id="msg" role="status"></div>
 <form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
 <div id="app" hidden><div class="stats" id="stats"></div>
 <p><button id="t1" class="on">المتسابقون والدرجات</button><button id="t2">المراكز</button><button id="reload">تحديث</button><button id="csv">تنزيل كشف Excel</button><button id="pub"></button></p>
@@ -25,7 +25,7 @@ const say=t=>$("msg").textContent=t;
 async function api(path,body,method){
 const r=await fetch(URL_+path,{method:method||(body?"POST":"GET"),headers:{apikey:KEY,"Content-Type":"application/json",...(token&&{Authorization:"Bearer "+token})},body:body&&JSON.stringify(body)});
 const d=await r.json().catch(()=>null);
-if(r.status===401&&token){token=null;$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
+if(r.status===401&&token){token=null;keep("");$("app").hidden=true;$("login").hidden=false;throw Error("انتهت الجلسة، ادخلي مرة أخرى.")}
 if(!r.ok)throw Error(d?.message||d?.error_description||d?.msg||"تعذر تنفيذ الطلب");return d}
 const run=async f=>{say("");try{await f()}catch(e){say(e.message)}};
 async function load(){
@@ -48,7 +48,7 @@ $("tb").innerHTML="<tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr>"+rows.map(
 [c.category,c.place,c.serial_no,esc(c.full_name),c.parts,c.score,c.grade,c.voice_score??"-",esc(judge[c.id]??"-")].map(v=>`<td>${v}</td>`).join(""))+"</tr>").join("")}
 $("login").onsubmit=e=>{e.preventDefault();run(async()=>{token=null;const d=await api("/auth/v1/token?grant_type=password",{email:$("email").value,password:$("pass").value});token=d.access_token;
 if(await api("/rest/v1/rpc/my_role",{})!=="admin"){token=null;throw Error("هذا الحساب ليس حساب المديرة")}
-await load();$("pass").value="";$("login").hidden=true;$("app").hidden=false})};
+await load();keep(token);$("pass").value="";$("login").hidden=true;$("app").hidden=false})};
 $("tb").onclick=e=>{if(e.target.dataset.nodate)return say("اكتبي تاريخ يوم الاختبار فوق الجدول الأول");const t=e.target,{save,del,att}=t.dataset;
 if(save){const v=$("s"+save).value;if(v===""||v<0||v>100)return say("اكتبي درجة من 0 إلى 100");run(async()=>{await api("/rest/v1/rpc/save_score",{p_id:save,p_score:+v,p_voice:$("v"+save)?.value?+$("v"+save).value:null});await load();say("تم حفظ الدرجة")})}
 if(att)run(async()=>{try{await api("/rest/v1/rpc/set_attendance",{p_id:att,p_present:t.checked})}finally{await load()}});
@@ -70,4 +70,8 @@ $("out").replaceChildren();if(!n)return say("اكتبي أسماء الحكام"
 let at=0;names.forEach((name,i)=>{const size=Math.floor(l.length/n)+(i<l.length%n?1:0),part=l.slice(at,at+=size),box=document.createElement("div");
 box.innerHTML=`<h3>${esc(name)} (${part.length})</h3><button>تنزيل Excel</button><div class="scroll"><table><tr>${SH.map(x=>`<th>${x}</th>`).join("")}</tr>${part.map(c=>`<tr>${sheet(c).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 box.querySelector("button").onclick=()=>dl(part.map(sheet),"judge-"+(i+1)+"-day-"+d,SH);$("out").append(box)})};
+function keep(t){try{t?sessionStorage.setItem("tok_admin",t):sessionStorage.removeItem("tok_admin")}catch{}}
+$("exit").onclick=()=>{keep("");location.reload()};
+try{token=sessionStorage.getItem("tok_admin")}catch{}
+if(token)run(async()=>{await load();$("login").hidden=true;$("app").hidden=false});
 </script></body></html>
