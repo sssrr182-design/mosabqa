@@ -33,7 +33,7 @@ const [c,s,r,set]=await Promise.all([api("/rest/v1/contestants?select=*&order=se
 list=c;ranks=r;scores=Object.fromEntries(s.map(x=>[x.contestant_id,x.score]));voice=Object.fromEntries(s.map(x=>[x.contestant_id,x.voice_score]));const who=await api("/rest/v1/profiles?select=id,full_name");const nm=Object.fromEntries(who.map(p=>[p.id,p.full_name]));judge=Object.fromEntries(s.map(x=>[x.contestant_id,nm[x.judge_id]]));published=set[0].results_published;draw()}
 function wa(c){const date=$("ex"+c.category).value.trim();
 if(!date)return'<button data-nodate="1">واتساب</button>';
-const msg=["السلام عليكم ورحمة الله","مسابقة القرآن الكريم - دار طلائع الإيمان","الاسم: "+c.full_name,"الرقم التسلسلي: "+c.serial_no,"عدد الأجزاء: "+c.parts,"الفئة: "+c.category,"موعد الاختبار: "+date].join("\n");
+const msg=["السلام عليكم ورحمة الله","مسابقة القرآن الكريم - دار طلائع الإيمان","الاسم: "+c.full_name,"الرقم التسلسلي: "+c.serial_no,"عدد الأجزاء: "+c.parts,"الفئة: "+c.category,"موعد الاختبار: "+date,...(c.assigned_judge?["حكم الاختبار: "+c.assigned_judge]:[])].join("\n");
 return`<a href="https://wa.me/2${c.whatsapp}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener"><button type="button">واتساب</button></a>`}
 function draw(){
 const n=f=>list.filter(f).length;
@@ -67,9 +67,10 @@ function dl(rows,name,head=HD){const a=document.createElement("a");a.href=URL.cr
 $("csv").onclick=()=>dl(list.map(full),"contestants");
 $("split").onclick=()=>{const names=$("jnames").value.split(/[,،\n]/).map(x=>x.trim()).filter(Boolean),d=+$("dday").value,l=list.filter(c=>c.category==d),n=names.length;
 $("out").replaceChildren();if(!n)return say("اكتبي أسماء الحكام");
-let at=0;names.forEach((name,i)=>{const size=Math.floor(l.length/n)+(i<l.length%n?1:0),part=l.slice(at,at+=size),box=document.createElement("div");
+let at=0;const jobs=[];names.forEach((name,i)=>{const size=Math.floor(l.length/n)+(i<l.length%n?1:0),part=l.slice(at,at+=size),box=document.createElement("div");
 box.innerHTML=`<h3>${esc(name)} (${part.length})</h3><button>تنزيل Excel</button><div class="scroll"><table><tr>${SH.map(x=>`<th>${x}</th>`).join("")}</tr>${part.map(c=>`<tr>${sheet(c).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>`;
-box.querySelector("button").onclick=()=>dl(part.map(sheet),"judge-"+(i+1)+"-day-"+d,SH);$("out").append(box)})};
+box.querySelector("button").onclick=()=>dl(part.map(sheet),"judge-"+(i+1)+"-day-"+d,SH);$("out").append(box);jobs.push([name,part])});
+run(async()=>{for(const[name,part]of jobs)for(let k=0;k<part.length;k+=100)await api("/rest/v1/contestants?id=in.("+part.slice(k,k+100).map(c=>c.id)+")",{assigned_judge:name},"PATCH");await load();say("تم حفظ التوزيع")})};
 function keep(t){try{t?sessionStorage.setItem("tok_admin",t):sessionStorage.removeItem("tok_admin")}catch{}}
 $("exit").onclick=()=>{keep("");location.reload()};
 try{token=sessionStorage.getItem("tok_admin")}catch{}
