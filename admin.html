@@ -13,7 +13,7 @@ td input{width:80px}#msg{font-weight:700;min-height:28px;color:#8a1f1f}
 <form id="login"><input id="email" type="email" placeholder="البريد" required><input id="pass" type="password" placeholder="كلمة السر" required><button>دخول</button></form>
 <div id="app" hidden><div class="stats" id="stats"></div>
 <p><button id="t1" class="on">المتسابقون والدرجات</button><button id="t2">المراكز</button><button id="reload">تحديث</button><button id="csv">تنزيل كشف Excel</button><button id="pub"></button></p>
-<details><summary>إضافة حكم أو إيقافه</summary><form id="jf"><input id="jm" type="email" placeholder="بريد الحكم" required> <input id="jn" placeholder="اسم الحكم" required> <select id="ja"><option value="1">مفعل</option><option value="">موقوف</option></select> <button>حفظ الحكم</button></form></details>
+<details><summary>إضافة حكم أو إيقافه</summary><form id="jf"><input id="jm" type="email" placeholder="بريد الحكم" required> <input id="jn" placeholder="اسم الحكم" required> <input id="jp" type="password" minlength="6" autocomplete="new-password" placeholder="كلمة سر للحكم الجديد"> <select id="ja"><option value="1">مفعل</option><option value="">موقوف</option></select> <button>حفظ الحكم</button></form></details>
 <p><input id="q" placeholder="بحث بالاسم أو الرقم أو الواتساب"> <select id="day"><option value="">كل الفئات</option><option value="1">الفئة 1 (1–10)</option><option value="2">الفئة 2 (11–20)</option><option value="3">الفئة 3 (21–30)</option></select></p>
 <p><b>مواعيد الاختبار لرسالة الواتساب:</b> <input id="ex1" placeholder="تاريخ اليوم الأول"> <input id="ex2" placeholder="تاريخ اليوم الثاني"> <input id="ex3" placeholder="تاريخ اليوم الثالث"> </p>
 <div class="scroll"><table id="tb"></table></div><h2>توزيع المتسابقين على الحكام</h2><p><select id="dday"><option value="1">اليوم الأول</option><option value="2">اليوم الثاني</option><option value="3">اليوم الثالث</option></select> <input id="jnames" placeholder="أسماء الحكام بينهم فاصلة" size="40"> <button id="split">وزّع</button></p><div id="out"></div></div></main>
@@ -54,8 +54,14 @@ if(save){const v=$("s"+save).value;if(v===""||v<0||v>100)return say("اكتبي 
 if(att)run(async()=>{try{await api("/rest/v1/rpc/set_attendance",{p_id:att,p_present:t.checked})}finally{await load()}});
 if(del){if(t.textContent!=="تأكيد الحذف"){t.textContent="تأكيد الحذف";return}run(async()=>{await api("/rest/v1/contestants?id=eq."+del,null,"DELETE");await load()})}};
 $("t1").onclick=()=>{tab=1;draw()};$("t2").onclick=()=>{tab=2;draw()};$("q").oninput=$("day").onchange=draw;
-$("jf").onsubmit=e=>{e.preventDefault();run(async()=>{await api("/rest/v1/rpc/set_judge",{p_email:$("jm").value,p_name:$("jn").value,p_active:!!$("ja").value});say("تم حفظ الحكم")})};
-[1,2,3].forEach(i=>{const x=$("ex"+i);try{x.value=localStorage.getItem("ex"+i)||""}catch{}x.onchange=()=>{try{localStorage.setItem("ex"+i,x.value)}catch{}draw()}});
+async function newAccount(email,password){
+const r=await fetch(URL_+"/auth/v1/signup",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+const d=await r.json().catch(()=>null);
+if(!r.ok)throw Error(/already/i.test(d?.msg||d?.message||"")?"البريد ده له حساب بالفعل. سيبي كلمة السر فاضية لو هو حكم عندك.":(d?.msg||d?.message||"تعذر إنشاء الحساب"));
+if(!d?.access_token)throw Error("اقفلي خيار Confirm email في Supabase، وامسحي الحساب ده من Users، وجربي تاني")}
+$("jf").onsubmit=e=>{e.preventDefault();run(async()=>{const email=$("jm").value.trim(),pw=$("jp").value;
+if(pw)await newAccount(email,pw);
+await api("/rest/v1/rpc/set_judge",{p_email:email,p_name:$("jn").value,p_active:!!$("ja").value});$("jf").reset();say("تم حفظ الحكم")})};
 $("reload").onclick=()=>run(load);
 $("pub").onclick=()=>run(async()=>{await api("/rest/v1/rpc/set_published",{p_on:!published});await load()});
 const cell=v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
